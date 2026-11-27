@@ -1,0 +1,14 @@
+# Test artifacts
+*.test
+*.out
+coverage.txt
+
+# IDE
+.idea/
+.vscode/
+
+# Runtime artifacts
+xxl-job-logs/
+
+# Demo runtime logs
+logs/
