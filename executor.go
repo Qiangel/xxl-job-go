@@ -229,7 +229,7 @@ func (e *Executor) stopAllThreads() {
 	e.threadsMu.Lock()
 	defer e.threadsMu.Unlock()
 	for id, jt := range e.threads {
-		jt.stop("executor destroy and kill the job.")
+		jt.stop(stopShutdown)
 		delete(e.threads, id)
 	}
 }
@@ -310,7 +310,7 @@ func (e *Executor) killEndpoint(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	delete(e.threads, req.JobID)
-	jt.stop("scheduling center kill job.")
+	jt.stop(stopKill)
 	e.threadsMu.Unlock()
 
 	writeJSON(w, respOK())
@@ -409,7 +409,7 @@ func (e *Executor) dispatchTrigger(req *TriggerRequest) *Response {
 	// 调度中心修改了任务 JobHandler：终止旧线程并重建，避免旧线程继续执行旧函数
 	//（对齐 Java 端 "change jobhandler, and terminate the old job thread." 语义）
 	if jt != nil && jt.handlerName != req.ExecutorHandler {
-		jt.stop("change jobhandler, and terminate the old job thread.")
+		jt.stop(stopHandlerChanged)
 		delete(e.threads, req.JobID)
 		jt = nil
 	}
@@ -417,10 +417,10 @@ func (e *Executor) dispatchTrigger(req *TriggerRequest) *Response {
 		switch req.ExecutorBlockStrategy {
 		case BlockDiscardLater:
 			// 丢弃后续调度：任务忙碌即拒绝本次触发
-			return respFail("block strategy effect：" + BlockDiscardLater)
+			return respFail("DISCARD_LATER: trigger rejected, job is still running")
 		case BlockCoverEarly:
 			// 覆盖之前调度：终止运行中任务及其排队触发，本次触发立即执行
-			jt.stop("block strategy effect：" + BlockCoverEarly)
+			jt.stop(stopCoverEarly)
 			delete(e.threads, req.JobID)
 			jt = nil
 		default:

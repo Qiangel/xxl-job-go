@@ -38,13 +38,13 @@ func finalizeResult(ctx context.Context, jt *jobThread, msg string, execErr erro
 	switch {
 	case stopped:
 		// 线程已终止（kill/COVER_EARLY/停机）：对齐 Java 端，如实回调失败而非任务自身结果
-		return FailureCode, reason + " [job running, killed]"
+		return FailureCode, reason.running
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return FailureCode, "job execute timeout"
+		return FailureCode, "TIMEOUT: job execution timed out"
 	case ctx.Err() != nil:
-		return FailureCode, "job canceled: " + ctx.Err().Error()
+		return FailureCode, "CANCELED: " + ctx.Err().Error()
 	case execErr != nil:
-		return FailureCode, "job execute error: " + execErr.Error()
+		return FailureCode, "ERROR: " + execErr.Error()
 	default:
 		return SuccessCode, msg
 	}
@@ -117,7 +117,7 @@ func (e *Executor) execute(jt *jobThread, req *TriggerRequest) {
 				result.HandleCode = FailureCode
 				result.HandleMsg = decorateResult(ctx, e.opts.ResultDecorator, ResultInfo{
 					Code:     FailureCode,
-					Msg:      fmt.Sprintf("task panic: %v", r),
+					Msg:      fmt.Sprintf("PANIC: %v", r),
 					Elapsed:  time.Since(startTime),
 					Executed: true,
 					Meta:     meta,

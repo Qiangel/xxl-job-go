@@ -97,10 +97,10 @@ func TestResultDecoratorQueueKilled(t *testing.T) {
 		c := admin.callbackAt(i)
 		got[c.LogID] = c
 	}
-	if c := got[1]; !strings.Contains(c.HandleMsg, "[EXECUTED]") || !strings.Contains(c.HandleMsg, "killed") {
+	if c := got[1]; !strings.Contains(c.HandleMsg, "[EXECUTED]") || !strings.Contains(c.HandleMsg, "COVER_EARLY") {
 		t.Fatalf("running killed callback should be decorated as executed: %+v", c)
 	}
-	if c := got[2]; !strings.Contains(c.HandleMsg, "[NOT-EXECUTED]") || !strings.Contains(c.HandleMsg, "job queue") {
+	if c := got[2]; !strings.Contains(c.HandleMsg, "[NOT-EXECUTED]") || !strings.Contains(c.HandleMsg, "queued trigger discarded") {
 		t.Fatalf("queued killed callback should be decorated as not-executed: %+v", c)
 	}
 

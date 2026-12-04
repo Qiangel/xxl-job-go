@@ -33,7 +33,7 @@ type jobThread struct {
 	mu      sync.Mutex
 	logIDs  map[int64]struct{} // 触发去重集合（队列中或执行中的 logId）
 	stopped bool               // 是否已终止
-	reason  string             // 终止原因（stopped 后不可变）
+	reason  stopReason         // 终止原因（stopped 后不可变）
 
 	running atomic.Bool // 是否正在执行任务
 }
@@ -97,14 +97,14 @@ func (jt *jobThread) busy() bool {
 }
 
 // stopInfo 终止状态与原因（供任务执行完成后判断是否覆盖任务自身结果）
-func (jt *jobThread) stopInfo() (stopped bool, reason string) {
+func (jt *jobThread) stopInfo() (stopped bool, reason stopReason) {
 	jt.mu.Lock()
 	defer jt.mu.Unlock()
 	return jt.stopped, jt.reason
 }
 
 // stop 终止线程：运行中任务经 ctx 取消退出后按终止原因回调失败，排队触发回调"未执行"
-func (jt *jobThread) stop(reason string) {
+func (jt *jobThread) stop(reason stopReason) {
 	jt.mu.Lock()
 	if jt.stopped {
 		jt.mu.Unlock()
@@ -164,7 +164,7 @@ func (jt *jobThread) recycleIfIdle() bool {
 	if e.threads[jt.jobID] != jt || len(jt.queue) > 0 {
 		return false
 	}
-	jt.stop("executor idle times over limit.")
+	jt.stop(stopIdleRecycle)
 	delete(e.threads, jt.jobID)
 	return true
 }
@@ -179,7 +179,7 @@ func (jt *jobThread) drainKilled() {
 			// 排队未执行即被终止：同样经过结果装饰器（Executed=false 可供业务区分）
 			msg := decorateResult(withJobMeta(context.Background(), meta), jt.executor.opts.ResultDecorator, ResultInfo{
 				Code:     FailureCode,
-				Msg:      jt.reason + " [job not executed, in the job queue, killed.]",
+				Msg:      jt.reason.queued,
 				Executed: false,
 				Meta:     meta,
 			})

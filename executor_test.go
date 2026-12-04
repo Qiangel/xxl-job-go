@@ -117,18 +117,18 @@ func TestCoverEarly(t *testing.T) {
 
 	// logId 1：运行中被终止；logId 2：排队中未执行被终止
 	waitFor(t, 3*time.Second, func() bool { return admin.callbackCount() >= 2 })
-	if c := admin.callbackAt(0); c.LogID != 1 || c.HandleCode != FailureCode || !strings.Contains(c.HandleMsg, "killed") {
-		t.Fatalf("logId 1 should be killed, got %+v", c)
+	if c := admin.callbackAt(0); c.LogID != 1 || c.HandleCode != FailureCode || !strings.Contains(c.HandleMsg, "COVER_EARLY") {
+		t.Fatalf("logId 1 should be terminated by COVER_EARLY, got %+v", c)
 	}
-	if c := admin.callbackAt(1); c.LogID != 2 || c.HandleCode != FailureCode || !strings.Contains(c.HandleMsg, "job queue") {
-		t.Fatalf("logId 2 should be killed in queue, got %+v", c)
+	if c := admin.callbackAt(1); c.LogID != 2 || c.HandleCode != FailureCode || !strings.Contains(c.HandleMsg, "queued trigger discarded") {
+		t.Fatalf("logId 2 should be discarded from queue, got %+v", c)
 	}
 
 	// 收尾：终止仍在运行的新任务
 	e.stopAllThreads()
 	waitFor(t, 3*time.Second, func() bool { return admin.callbackCount() >= 3 })
-	if c := admin.callbackAt(2); c.LogID != 3 || c.HandleCode != FailureCode || !strings.Contains(c.HandleMsg, "killed") {
-		t.Fatalf("logId 3 should be killed on cleanup, got %+v", c)
+	if c := admin.callbackAt(2); c.LogID != 3 || c.HandleCode != FailureCode || !strings.Contains(c.HandleMsg, "SHUTDOWN") {
+		t.Fatalf("logId 3 should be terminated by shutdown, got %+v", c)
 	}
 }
 
@@ -186,7 +186,7 @@ func TestTriggerTimeout(t *testing.T) {
 
 	start := time.Now()
 	waitFor(t, 5*time.Second, func() bool { return admin.callbackCount() >= 1 })
-	if c := admin.callbackAt(0); c.HandleCode != FailureCode || !strings.Contains(c.HandleMsg, "timeout") {
+	if c := admin.callbackAt(0); c.HandleCode != FailureCode || !strings.Contains(c.HandleMsg, "TIMEOUT") {
 		t.Fatalf("should callback timeout failure, got %+v", c)
 	}
 	if elapsed := time.Since(start); elapsed > 4*time.Second {
@@ -262,7 +262,7 @@ func TestKillEndpoint(t *testing.T) {
 	resp.Body.Close()
 
 	waitFor(t, 3*time.Second, func() bool { return admin.callbackCount() >= 1 })
-	if c := admin.callbackAt(0); c.HandleCode != FailureCode || !strings.Contains(c.HandleMsg, "killed") {
+	if c := admin.callbackAt(0); c.HandleCode != FailureCode || !strings.Contains(c.HandleMsg, "KILL") {
 		t.Fatalf("killed task should callback failure, got %+v", c)
 	}
 	waitFor(t, time.Second, func() bool { return e.busyCount() == 0 })
@@ -502,8 +502,8 @@ func TestHandlerChangeRecreatesThread(t *testing.T) {
 		c := admin.callbackAt(i)
 		results[c.LogID] = c
 	}
-	if c := results[1]; c.HandleCode != FailureCode || !strings.Contains(c.HandleMsg, "change jobhandler") {
-		t.Fatalf("old handler A should be killed by handler change, got %+v", c)
+	if c := results[1]; c.HandleCode != FailureCode || !strings.Contains(c.HandleMsg, "HANDLER_CHANGED") {
+		t.Fatalf("old handler A should be terminated by handler change, got %+v", c)
 	}
 	if c := results[2]; c.HandleCode != SuccessCode || c.HandleMsg != "b-result" {
 		t.Fatalf("new handler B should run, got %+v", c)
